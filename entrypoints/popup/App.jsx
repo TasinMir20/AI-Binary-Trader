@@ -5,11 +5,15 @@ function App() {
 	const [isEnabled, setIsEnabled] = useState(false);
 	const [status, setStatus] = useState("");
 	const [isLoading, setIsLoading] = useState(true);
+	const [baseAmount, setBaseAmount] = useState(1);
 
 	// Load saved state on mount
 	useEffect(() => {
-		browser.storage.local.get(["scriptEnabled"]).then((result) => {
+		browser.storage.local.get(["scriptEnabled", "baseAmountForInvest"]).then((result) => {
 			setIsEnabled(result.scriptEnabled || false);
+			if (result.baseAmountForInvest !== undefined) {
+				setBaseAmount(result.baseAmountForInvest);
+			}
 			setIsLoading(false);
 		});
 	}, []);
@@ -35,7 +39,7 @@ function App() {
 				await browser.storage.local.set({ scriptEnabled: !newState });
 			} else {
 				setIsEnabled(newState);
-				setStatus(newState ? "Script running" : "Script stopped");
+				setStatus(newState ? "Intelligence running" : "Intelligence stopped");
 			}
 		} catch (error) {
 			console.error("Toggle error:", error);
@@ -49,13 +53,26 @@ function App() {
 		}
 	};
 
+	const handleBaseAmountChange = async (e) => {
+		const value = parseInt(e.target.value) || 1;
+		setBaseAmount(value);
+		await browser.storage.local.set({ baseAmountForInvest: value });
+	};
+
 	return (
 		<div className="app-container">
 			<div className="app-card">
 				<div className="header">
 					<div className="logo">⚡</div>
 					<h1 className="title">IQ Trader</h1>
-					<p className="subtitle">Quotex Script Runner</p>
+					<p className="subtitle">Quotex Smart Trader</p>
+				</div>
+
+				<div className="invest-section">
+					<label className="invest-label" htmlFor="baseAmount">
+						Base Investment ($)
+					</label>
+					<input id="baseAmount" type="number" className="invest-input" value={baseAmount} onChange={handleBaseAmountChange} min="1" disabled={isEnabled} />
 				</div>
 
 				<div className="toggle-section">
@@ -64,25 +81,16 @@ function App() {
 						<span className="status-text">{isEnabled ? "Active" : "Inactive"}</span>
 					</div>
 
-					<button
-						className={`toggle-btn ${isEnabled ? "on" : "off"}`}
-						onClick={handleToggle}
-						disabled={isLoading}
-					>
+					<button className={`toggle-btn ${isEnabled ? "on" : "off"}`} onClick={handleToggle} disabled={isLoading}>
 						<span className="toggle-knob"></span>
 					</button>
 				</div>
 
-				{status && (
-					<div className={`status-message ${status.includes("running") ? "success" : status.includes("stopped") ? "info" : "error"}`}>
-						{status}
-					</div>
-				)}
+				{status && <div className={`status-message ${status.includes("running") ? "success" : status.includes("stopped") ? "info" : "error"}`}>{status}</div>}
 
 				<div className="footer">
 					<p className="footer-text">
-						Toggle to run your script on{" "}
-						<span className="highlight">market-qx.trade</span>
+						Toggle to turn it on <span className="highlight">market-qx.trade</span>
 					</p>
 				</div>
 			</div>

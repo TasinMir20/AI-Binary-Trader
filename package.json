@@ -1,6 +1,6 @@
 {
 	"name": "iq-trader",
-	"description": "Quotex portal script runner",
+	"description": "Quotex portal Intelligence runner",
 	"private": true,
 	"version": "0.0.0",
 	"type": "module",

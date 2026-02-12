@@ -6,24 +6,6 @@ export default defineContentScript({
 		let isRunning = false;
 		let cleanupFn = null;
 
-		// ╔══════════════════════════════════════════════════════════════╗
-		// ║                    YOUR SCRIPT HERE                         ║
-		// ║  Write your automation logic inside runScript().             ║
-		// ║  Return a cleanup function from runScript() if needed.      ║
-		// ╚══════════════════════════════════════════════════════════════╝
-
-		/**
-		 * This function runs when you toggle the extension ON.
-		 * Write your automation logic here (click buttons, read data, etc.)
-		 *
-		 * @returns {Function|undefined} Optional cleanup function that runs on toggle OFF
-		 *
-		 * Examples:
-		 *   - document.querySelector('.btn-call').click()  // Click the "Up" button
-		 *   - document.querySelector('.btn-put').click()   // Click the "Down" button
-		 *   - document.querySelector('.block-deal__item input').value  // Read investment amount
-		 */
-
 		function makeWait(ms) {
 			// let ms = seconds * 1000;
 			console.log(`Waiting for ${ms / 1000} seconds...`);
@@ -42,11 +24,14 @@ export default defineContentScript({
 			return array[0] & 1;
 		};
 
-		function runScript() {
-			const baseAmountForInvest = 5;
+		async function runScript() {
+			// Read base investment amount from popup settings (defaults to 1)
+			const settings = await browser.storage.local.get(["baseAmountForInvest"]);
+			const baseAmountForInvest = settings.baseAmountForInvest || 1;
+			console.log("Base investment amount:", baseAmountForInvest);
 
-			let intervalId;
-			console.log("✅ Script started! Write your automation code here.");
+			let timeoutId;
+			console.log("✅ Intelligence started!");
 
 			// Example: Log some page info
 			const title = document.title;
@@ -54,7 +39,7 @@ export default defineContentScript({
 
 			let lastTradePlaceTime = false;
 
-			const f = async () => {
+			const runTradeStrategy = async () => {
 				console.log("Running...");
 
 				// const balance = document.querySelector(".---react-features-Usermenu-styles-module__infoBalance--pVBHU");
@@ -166,15 +151,15 @@ export default defineContentScript({
 					}
 				}
 
-				intervalId = setTimeout(f, 1000);
+				timeoutId = setTimeout(runTradeStrategy, 1000);
 			};
 
 			// Example: Set up an interval that does something repeatedly
-			intervalId = setTimeout(f, 1000);
+			timeoutId = setTimeout(runTradeStrategy, 1000);
 
 			// Return a cleanup function (optional)
 			return () => {
-				clearInterval(intervalId);
+				clearTimeout(timeoutId);
 			};
 		}
 
@@ -183,7 +168,7 @@ export default defineContentScript({
 		 * Any cleanup logic goes here.
 		 */
 		function stopScript() {
-			console.log("🛑 Script stopped!");
+			console.log("🛑 Intelligence stopped!");
 
 			// Call the cleanup function if runScript() returned one
 			if (cleanupFn && typeof cleanupFn === "function") {
@@ -193,11 +178,11 @@ export default defineContentScript({
 		}
 
 		// Listen for toggle messages from background worker
-		browser.runtime.onMessage.addListener((message) => {
+		browser.runtime.onMessage.addListener(async (message) => {
 			if (message.action === "toggle") {
 				if (message.enabled && !isRunning) {
 					isRunning = true;
-					cleanupFn = runScript();
+					cleanupFn = await runScript();
 					// Persist state
 					browser.storage.local.set({ scriptEnabled: true });
 				} else if (!message.enabled && isRunning) {
@@ -210,10 +195,10 @@ export default defineContentScript({
 		});
 
 		// Check if script was previously enabled (persist across page reloads)
-		browser.storage.local.get(["scriptEnabled"]).then((result) => {
+		browser.storage.local.get(["scriptEnabled"]).then(async (result) => {
 			if (result.scriptEnabled) {
 				isRunning = true;
-				cleanupFn = runScript();
+				cleanupFn = await runScript();
 			}
 		});
 	},
