@@ -23,6 +23,25 @@ export default defineContentScript({
 		 *   - document.querySelector('.btn-put').click()   // Click the "Down" button
 		 *   - document.querySelector('.block-deal__item input').value  // Read investment amount
 		 */
+
+		function makeWait(ms) {
+			// let ms = seconds * 1000;
+			console.log(`Waiting for ${ms / 1000} seconds...`);
+			return new Promise((resolve) => setTimeout(resolve, ms));
+		}
+
+		const getAtomicBinary = () => {
+			// Create a 1-byte buffer
+			const array = new Uint8Array(1);
+
+			// Fill it with cryptographically strong random values
+			window.crypto.getRandomValues(array);
+
+			// Use the least significant bit (LSB) to get 0 or 1
+			// This ensures a perfectly uniform distribution
+			return array[0] & 1;
+		};
+
 		function runScript() {
 			const baseAmountForInvest = 5;
 
@@ -33,39 +52,12 @@ export default defineContentScript({
 			const title = document.title;
 			console.log("Page title:", title);
 
-			function makeWait(ms) {
-				// let ms = seconds * 1000;
-				console.log(`Waiting for ${ms / 1000} seconds...`);
-				return new Promise((resolve) => setTimeout(resolve, ms));
-			}
-
-			const getAtomicBinary = () => {
-				// Create a 1-byte buffer
-				const array = new Uint8Array(1);
-
-				// Fill it with cryptographically strong random values
-				window.crypto.getRandomValues(array);
-
-				// Use the least significant bit (LSB) to get 0 or 1
-				// This ensures a perfectly uniform distribution
-				return array[0] & 1;
-			};
+			let lastTradePlaceTime = false;
 
 			const f = async () => {
 				console.log("Running...");
 
-				const upButton = document.querySelector(".button.call-btn.section-deal__button");
-				const downButton = document.querySelector(".button.put-btn.section-deal__button");
-
-				const balance = document.querySelector(".---react-features-Usermenu-styles-module__infoBalance--pVBHU");
-				const investment = document.querySelector(".section-deal__investment.section-deal__input-black .input-control__input");
-				const investmentAmount = parseInt(investment);
-
-				// const incDecButtons = document.querySelectorAll(".section-deal__investment.section-deal__input-black .input-control__button");
-				// const dec = incDecButtons[0];
-				// const inc = incDecButtons[1];
-
-				// inc.click();
+				// const balance = document.querySelector(".---react-features-Usermenu-styles-module__infoBalance--pVBHU");
 
 				const tradeOpen = document.querySelector("#trade-item-open");
 				if (tradeOpen) {
@@ -75,13 +67,18 @@ export default defineContentScript({
 						const innerText = deltaElement.querySelector(".trades-list-item__delta-right").textContent;
 
 						let currentInvest = fullText.replace(innerText, "").trim();
-						currentInvest = parseInt(currentInvest);
+						const cleanString = currentInvest.replace(/[^\d.]/g, "");
+						currentInvest = parseInt(cleanString);
 						console.log("currentInvest: ", currentInvest);
 					} else {
 						console.log("deltaElement element not found");
 					}
 				} else {
 					console.log("No open trade");
+
+					const upButton = document.querySelector(".button.call-btn.section-deal__button");
+					const downButton = document.querySelector(".button.put-btn.section-deal__button");
+
 					const closeTrades = document.querySelectorAll(".trades-list-item__close");
 					if (closeTrades.length) {
 						const lastCloseTrade = closeTrades[0];
@@ -90,83 +87,78 @@ export default defineContentScript({
 							const fullText = deltaElement.textContent;
 							const innerText = deltaElement.querySelector(".trades-list-item__delta-right").textContent;
 							let lastInvest = fullText.replace(innerText, "").trim();
-							lastInvest = parseInt(lastInvest);
+							const cleanString = lastInvest.replace(/[^\d.]/g, "");
+							lastInvest = parseInt(cleanString);
 							console.log("last Invest: ", lastInvest);
+
+							const incDecButtons = document.querySelectorAll(".section-deal__investment.section-deal__input-black .input-control__button");
+							const dec = incDecButtons[0];
+							const inc = incDecButtons[1];
 
 							const lastTradeWon = innerText.startsWith("+") ? true : false;
 							if (!lastTradeWon) {
 								console.log("Last Trade was loss");
 								const investment = document.querySelector(".section-deal__investment.section-deal__input-black .input-control__input");
-								const investmentAmount = parseInt(investment.value);
+								const cleanString = investment?.value?.replace(/[^\d.]/g, "");
+								let investmentAmount = parseInt(cleanString);
 
 								const doubleOfLastInvest = lastInvest * 2;
-								console.log("investmentAmount: ", investmentAmount);
-								console.log("doubleOfLastInvest: ", doubleOfLastInvest);
+
 								if (investmentAmount != doubleOfLastInvest) {
-									console.log("STep 1");
 									while (true) {
-										const incDecButtons = document.querySelectorAll(".section-deal__investment.section-deal__input-black .input-control__button");
-										const dec = incDecButtons[0];
-										const inc = incDecButtons[1];
-
-										console.log("STep 2");
-
 										const investment = document.querySelector(".section-deal__investment.section-deal__input-black .input-control__input");
-										const investmentAmount = parseInt(investment.value);
-
-										console.log("STep 3", { investmentAmount, doubleOfLastInvest });
-
-										await makeWait(200);
-
-										if (investmentAmount < doubleOfLastInvest) {
-											console.log("INC");
+										const cleanString = investment?.value?.replace(/[^\d.]/g, "");
+										let investmentAmount = parseInt(cleanString);
+										if (investmentAmount == 3000 && doubleOfLastInvest > 3000) {
+											break;
+										} else if (investmentAmount < doubleOfLastInvest) {
 											inc.click();
-
-											const investment = document.querySelector(".section-deal__investment.section-deal__input-black .input-control__input");
-											const investmentAmount = parseInt(investment.value);
-
-											console.log("Value after click", investmentAmount);
 										} else if (investmentAmount > doubleOfLastInvest) {
-											console.log("DEC");
 											dec.click();
 										} else {
 											break;
 										}
+
+										await makeWait(5);
 									}
 								}
 							} else {
 								console.log("Last Trade was Won");
 
 								const investment = document.querySelector(".section-deal__investment.section-deal__input-black .input-control__input");
-								const investmentAmount = parseInt(investment.value);
+								const cleanString = investment?.value?.replace(/[^\d.]/g, "");
+								let investmentAmount = parseInt(cleanString);
 
 								if (investmentAmount != baseAmountForInvest) {
 									while (true) {
-										const incDecButtons = document.querySelectorAll(".section-deal__investment.section-deal__input-black .input-control__button");
-										const dec = incDecButtons[0];
-										const inc = incDecButtons[1];
-
 										const investment = document.querySelector(".section-deal__investment.section-deal__input-black .input-control__input");
-										const investmentAmount = parseInt(investment.value);
-										await makeWait(200);
+										const cleanString = investment?.value?.replace(/[^\d.]/g, "");
+										let investmentAmount = parseInt(cleanString);
 
 										if (investmentAmount < baseAmountForInvest) {
-											console.log("INC");
 											inc.click();
 										} else if (investmentAmount > baseAmountForInvest) {
-											console.log("DEC");
 											dec.click();
 										} else {
 											break;
 										}
+
+										await makeWait(5);
 									}
 								}
 							}
 
-							if (getAtomicBinary()) {
-								upButton.click();
-							} else {
-								downButton.click();
+							const timeNow = new Date();
+							if (timeNow >= lastTradePlaceTime) {
+								if (getAtomicBinary()) {
+									upButton.click();
+								} else {
+									downButton.click();
+								}
+
+								const timeNow = new Date();
+								timeNow.setSeconds(timeNow.getSeconds() + 5);
+								lastTradePlaceTime = timeNow;
 							}
 						} else {
 							console.log("deltaElement element not found");
@@ -174,21 +166,7 @@ export default defineContentScript({
 					}
 				}
 
-				///
-
-				// document.addEventListener("click", () => {
-				// 	console.log("Clicked");
-				// });
-
-				// console.log(balance.innerText);
-
-				// if (downButton) {
-				// 	downButton.click();
-				// } else {
-				// 	console.log("Button not found!");
-				// }
-
-				intervalId = setTimeout(f, 3000);
+				intervalId = setTimeout(f, 1000);
 			};
 
 			// Example: Set up an interval that does something repeatedly
