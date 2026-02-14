@@ -24,7 +24,7 @@ export default defineContentScript({
 			return array[0] & 1;
 		};
 
-		const lossAmountCalculate = (closeTrades) => {
+		const lossAmountCalculate = (closeTrades, baseAmountForInvest = 0) => {
 			let loss = 0;
 			// const closeTrades = document.querySelectorAll(".trades-list-item__close");
 			if (closeTrades.length) {
@@ -39,10 +39,15 @@ export default defineContentScript({
 						console.log("Invest: ", invest);
 
 						const tradeWon = innerText.startsWith("+") ? true : false;
-						if (tradeWon) {
+						const match = innerText.match(/[\d.]+/);
+						const returnAmount = Number(match ? match[0] : null);
+						const tradeDraw = invest == returnAmount;
+						if (tradeDraw) {
+							continue;
+						} else if (tradeWon) {
 							break;
 						} else {
-							loss = loss + invest;
+							loss = loss + invest + baseAmountForInvest;
 						}
 					} else {
 						loss = 0;
@@ -97,6 +102,10 @@ export default defineContentScript({
 						const lastCloseTrade = closeTrades[0];
 						let deltaElement = lastCloseTrade.querySelector(".trades-list-item__delta");
 						if (deltaElement) {
+							const incDecButtons = document.querySelectorAll(".section-deal__investment.section-deal__input-black .input-control__button");
+							const decBtn = incDecButtons[0];
+							const incBtn = incDecButtons[1];
+
 							const fullText = deltaElement.textContent;
 							const innerText = deltaElement.querySelector(".trades-list-item__delta-right").textContent;
 							let lastInvest = fullText.replace(innerText, "").trim();
@@ -104,33 +113,38 @@ export default defineContentScript({
 							lastInvest = parseInt(cleanString);
 							console.log("last Invest: ", lastInvest);
 
-							const incDecButtons = document.querySelectorAll(".section-deal__investment.section-deal__input-black .input-control__button");
-							const decBtn = incDecButtons[0];
-							const incBtn = incDecButtons[1];
-
 							const investInput = document.querySelector(".section-deal__investment.section-deal__input-black .input-control__input");
 							const cleanString1 = investInput?.value?.replace(/[^\d.]/g, "");
 							let amountToInvest = parseInt(cleanString1);
 
 							const lastTradeWon = innerText.startsWith("+") ? true : false;
-							if (!lastTradeWon) {
-								console.log("Last Trade was loss");
-								const lossAmount = lossAmountCalculate(closeTrades);
+							const match = innerText.match(/[\d.]+/);
+							const lastReturnAmount = Number(match ? match[0] : null);
+							const lastTradeDraw = lastInvest == lastReturnAmount;
+							console.log({ lastInvest, lastReturn: lastReturnAmount, profit: lastReturnAmount - lastInvest });
+
+							if (!lastTradeWon || lastTradeDraw) {
+								if (lastTradeDraw) {
+									console.log("Last Trade was draw");
+								} else {
+									console.log("Last Trade was loss");
+								}
+
+								const lossAmount = lossAmountCalculate(closeTrades, baseAmountForInvest);
 
 								console.log("Loss amount: ", lossAmount);
 
-								const doubleOfLossAmount = lossAmount * 2;
-
-								if (amountToInvest != doubleOfLossAmount) {
+								const forInvest = lossAmount || baseAmountForInvest;
+								if (amountToInvest != forInvest) {
 									while (true) {
 										const investInput = document.querySelector(".section-deal__investment.section-deal__input-black .input-control__input");
 										const cleanString = investInput?.value?.replace(/[^\d.]/g, "");
 										let amountToInvest = parseInt(cleanString);
-										if (amountToInvest == 3000 && doubleOfLossAmount > 3000) {
+										if (amountToInvest == 3000 && forInvest > 3000) {
 											break;
-										} else if (amountToInvest < doubleOfLossAmount) {
+										} else if (amountToInvest < forInvest) {
 											incBtn.click();
-										} else if (amountToInvest > doubleOfLossAmount) {
+										} else if (amountToInvest > forInvest) {
 											decBtn.click();
 										} else {
 											break;
