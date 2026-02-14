@@ -91,6 +91,12 @@
 	cursor: not-allowed;
 }
 
+.api-key-input {
+	width: 120px;
+	font-size: 12px;
+	letter-spacing: 1px;
+}
+
 /* Toggle Section */
 .toggle-section {
 	display: flex;

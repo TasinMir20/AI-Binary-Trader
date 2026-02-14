@@ -6,13 +6,17 @@ function App() {
 	const [status, setStatus] = useState("");
 	const [isLoading, setIsLoading] = useState(true);
 	const [baseAmount, setBaseAmount] = useState(1);
+	const [geminiKey, setGeminiKey] = useState("");
 
 	// Load saved state on mount
 	useEffect(() => {
-		browser.storage.local.get(["scriptEnabled", "baseAmountForInvest"]).then((result) => {
+		browser.storage.local.get(["scriptEnabled", "baseAmountForInvest", "geminiApiKey"]).then((result) => {
 			setIsEnabled(result.scriptEnabled || false);
 			if (result.baseAmountForInvest !== undefined) {
 				setBaseAmount(result.baseAmountForInvest);
+			}
+			if (result.geminiApiKey) {
+				setGeminiKey(result.geminiApiKey);
 			}
 			setIsLoading(false);
 		});
@@ -59,6 +63,12 @@ function App() {
 		await browser.storage.local.set({ baseAmountForInvest: value });
 	};
 
+	const handleGeminiKeyChange = async (e) => {
+		const value = e.target.value.trim();
+		setGeminiKey(value);
+		await browser.storage.local.set({ geminiApiKey: value });
+	};
+
 	return (
 		<div className="app-container">
 			<div className="app-card">
@@ -66,6 +76,13 @@ function App() {
 					<div className="logo">⚡</div>
 					<h1 className="title">IQ Trader</h1>
 					<p className="subtitle">Quotex Smart Trader</p>
+				</div>
+
+				<div className="invest-section">
+					<label className="invest-label" htmlFor="geminiKey">
+						Gemini API Key
+					</label>
+					<input id="geminiKey" type="password" className="invest-input api-key-input" value={geminiKey} onChange={handleGeminiKeyChange} placeholder="AI..." disabled={isEnabled} />
 				</div>
 
 				<div className="invest-section">

@@ -12,17 +12,48 @@ export default defineContentScript({
 			return new Promise((resolve) => setTimeout(resolve, ms));
 		}
 
-		const getAtomicBinary = () => {
-			// Create a 1-byte buffer
-			const array = new Uint8Array(1);
+		/**
+		 * Request AI prediction from background (screenshot + Gemini API).
+		 * Uses two-way messaging: sends request, then waits for predictionResult message.
+		 * @returns {Promise<{decision, reasoning, risk_level, trigger}|null>}
+		 */
+		function getAIPrediction() {
+			return new Promise((resolve) => {
+				// Set up a one-time listener for the prediction result
+				const onResult = (message) => {
+					if (message.action === "predictionResult") {
+						browser.runtime.onMessage.removeListener(onResult);
+						clearTimeout(timeout);
 
-			// Fill it with cryptographically strong random values
-			window.crypto.getRandomValues(array);
+						if (message.error) {
+							console.error("AI prediction error:", message.error);
+							resolve(null);
+						} else {
+							const { action, ...aiResult } = message;
+							console.log("🤖 AI response:", aiResult);
+							resolve(aiResult);
+						}
+					}
+				};
 
-			// Use the least significant bit (LSB) to get 0 or 1
-			// This ensures a perfectly uniform distribution
-			return array[0] & 1;
-		};
+				browser.runtime.onMessage.addListener(onResult);
+
+				// Timeout after 30 seconds
+				const timeout = setTimeout(() => {
+					browser.runtime.onMessage.removeListener(onResult);
+					console.error("AI prediction timed out");
+					resolve(null);
+				}, 30000);
+
+				// Send the request to background
+				browser.runtime.sendMessage({ action: "predictTrade" }).catch((err) => {
+					browser.runtime.onMessage.removeListener(onResult);
+					clearTimeout(timeout);
+					console.error("Failed to send predictTrade:", err);
+					resolve(null);
+				});
+			});
+		}
 
 		const lossAmountCalculate = (closeTrades, baseAmountForInvest = 0) => {
 			let loss = 0;
@@ -47,7 +78,7 @@ export default defineContentScript({
 						} else if (tradeWon) {
 							break;
 						} else {
-							loss = loss + invest + baseAmountForInvest;
+							loss = loss + invest;
 						}
 					} else {
 						loss = 0;
@@ -134,7 +165,7 @@ export default defineContentScript({
 
 								console.log("Loss amount: ", lossAmount);
 
-								const forInvest = lossAmount || baseAmountForInvest;
+								const forInvest = lossAmount * 2 || baseAmountForInvest;
 								if (amountToInvest != forInvest) {
 									while (true) {
 										const investInput = document.querySelector(".section-deal__investment.section-deal__input-black .input-control__input");
@@ -177,15 +208,26 @@ export default defineContentScript({
 
 							const timeNow = new Date();
 							if (timeNow >= lastTradePlaceTime) {
-								if (getAtomicBinary()) {
+								// Get AI prediction from Gemini
+								console.log("AI processing");
+								const aiResult = await getAIPrediction();
+								console.log("DONE AI processing");
+
+								if (aiResult?.risk_level === "High") {
+									console.warn("⚠️ Avoiding trade |", aiResult?.decision, "|", aiResult?.reasoning || "No AI response");
+								} else if (aiResult?.decision === "UP") {
 									upButton.click();
-								} else {
+									console.log("📈 Placed UP trade | Reasoning:", aiResult.reasoning, "| Risk:", aiResult.risk_level);
+								} else if (aiResult?.decision === "DOWN") {
 									downButton.click();
+									console.log("📉 Placed DOWN trade | Reasoning:", aiResult.reasoning, "| Risk:", aiResult.risk_level);
+								} else {
+									console.warn("⚠️ Skipping trade |", aiResult?.decision, "|", aiResult?.reasoning || "No AI response");
 								}
 
-								const timeNow = new Date();
-								timeNow.setSeconds(timeNow.getSeconds() + 5);
-								lastTradePlaceTime = timeNow;
+								const cooldown = new Date();
+								cooldown.setSeconds(cooldown.getSeconds() + 5);
+								lastTradePlaceTime = cooldown;
 							}
 						} else {
 							console.log("deltaElement element not found");
