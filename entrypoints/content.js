@@ -235,7 +235,7 @@ export default defineContentScript({
 					}
 				}
 
-				timeoutId = setTimeout(runTradeStrategy, 1000);
+				// timeoutId = setTimeout(runTradeStrategy, 1000);
 			};
 
 			// Example: Set up an interval that does something repeatedly

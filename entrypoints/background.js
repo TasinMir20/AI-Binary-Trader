@@ -143,7 +143,9 @@ export default defineBackground(() => {
 
 		### CONSTRAINT
 		If the Alligator lines are intertwined or "sleeping," your decision must be "NO_TRADE."
-		Make sure: Returning ONLY the JSON that parse able to Javascript Object using JSON.parse() method, nothing else, don't send incomplete JSON that not parsable.`;
+		Make sure: Returning ONLY the JSON that parse able to Javascript Object using JSON.parse() method, nothing else, don't send incomplete JSON that not parsable.
+		In the past you returned something like this, which is incomplete JSON
+		{\n\t\"decision\": \"the value\",\n\t\"reasoning\": \"The Alligator......\",\n\t\"risk_level\": \"the value\",\n\t\"trigger`;
 
 		const response = await fetch(API_URL, {
 			method: "POST",
